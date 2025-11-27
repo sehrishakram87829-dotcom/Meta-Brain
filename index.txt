@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class Battle Competition</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React and ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- ICONS (Inline SVGs to replace Lucide imports) ---
+        const Icon = ({ path, className }) => (
+            <svg 
+                xmlns="http://www.w3.org/2000/svg" 
+                viewBox="0 0 24 24" 
+                fill="none" 
+                stroke="currentColor" 
+                strokeWidth="2" 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                className={className}
+            >
+                {path}
+            </svg>
+        );
+
+        const Icons = {
+            Trophy: (props) => <Icon {...props} path={<><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></>} />,
+            Star: (props) => <Icon {...props} path={<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />} />,
+            ChevronLeft: (props) => <Icon {...props} path={<polyline points="15 18 9 12 15 6" />} />,
+            Award: (props) => <Icon {...props} path={<><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></>} />,
+            HelpCircle: (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></>} />,
+            CheckCircle: (props) => <Icon {...props} path={<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></>} />,
+            Calculator: (props) => <Icon {...props} path={<><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></>} />,
+            FlaskConical: (props) => <Icon {...props} path={<><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></>} />,
+            Atom: (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="1"/><path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z"/><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z"/></>} />,
+            RefreshCw: (props) => <Icon {...props} path={<><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></>} />,
+        };
+
+        const ClassCompetition = () => {
+            const [scores, setScores] = useState({ A: 0, B: 0 });
+            const [currentCategory, setCurrentCategory] = useState(null);
+            const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+            const [showAnswer, setShowAnswer] = useState(false);
+            const [completedQuestions, setCompletedQuestions] = useState(new Set());
+            const [gameWon, setGameWon] = useState(null);
+
+            // Data structure holding all questions
+            const categories = [
+                {
+                    id: 'life',
+                    title: 'Characteristics of Life',
+                    icon: <Icons.FlaskConical className="w-6 h-6" />,
+                    color: 'bg-green-100 text-green-700 border-green-300',
+                    questions: [
+                        { q: "A scientist finds an object on Mars that moves when heated but does not grow or respire. Should it be classified as living? Explain using MRS GREN.", a: "No. Even though it moves (Movement), it lacks other essential characteristics like Respiration, Growth, and Reproduction." },
+                        { q: "A seed appears inactive. Which characteristic of life proves it is still living?", a: "It can Grow when conditions are right (and Respire slowly)." },
+                        { q: "Which characteristic of life is shown when a Venus flytrap closes its leaves after being touched?", a: "Sensitivity (Irritability)." },
+                        { q: "A dog starts panting after running. Which life process is shown?", a: "Respiration (releasing energy) and Homeostasis (regulation)." },
+                        { q: "A cactus stores water for months without rainfall. Which characteristics of life does this help support?", a: "Nutrition (survival) and Homeostasis." }
+                    ]
+                },
+                {
+                    id: 'species',
+                    title: 'Species',
+                    icon: <Icons.Atom className="w-6 h-6" />,
+                    color: 'bg-blue-100 text-blue-700 border-blue-300',
+                    questions: [
+                        { q: "Two animals look very similar but cannot produce fertile offspring. Are they the same species?", a: "No. The definition of a species usually requires the ability to produce fertile offspring." },
+                        { q: "A mule is produced from a horse and a donkey. Why is the mule NOT a species of its own?", a: "Because mules are infertile (cannot reproduce)." },
+                        { q: "What is the MOST important factor in defining a species?", a: "The ability to produce fertile offspring." },
+                        { q: "If two populations of birds stop interbreeding because they migrated to different islands, what might happen over time?", a: "Speciation (they become different species due to geographic isolation)." },
+                        { q: "Why can't appearance alone be used to identify a species?", a: "Different species may look similar (mimicry), or the same species may look different (variation)." }
+                    ]
+                },
+                {
+                    id: 'matter',
+                    title: 'States of Matter',
+                    icon: <Icons.FlaskConical className="w-6 h-6" />,
+                    color: 'bg-indigo-100 text-indigo-700 border-indigo-300',
+                    questions: [
+                        { q: "Why do gases fill any container completely while liquids do not?", a: "Gas particles have high energy and move freely/rapidly to fill all available space." },
+                        { q: "When a solid melts, what happens to particle movement?", a: "Particles gain energy, vibrate faster, and break fixed positions to slide past each other." },
+                        { q: "Why does a drop of food coloring spread faster in hot water than cold water?", a: "Hot water particles have more kinetic energy, causing faster diffusion." },
+                        { q: "Why does ice float on water even though both are the same substance?", a: "Ice is less dense than liquid water due to the crystalline structure expanding." },
+                        { q: "Why does water boil at a lower temperature on a mountain?", a: "Atmospheric pressure is lower, so less energy is needed for particles to escape." }
+                    ]
+                },
+                {
+                    id: 'atoms',
+                    title: 'Atoms & Elements',
+                    icon: <Icons.Atom className="w-6 h-6" />,
+                    color: 'bg-purple-100 text-purple-700 border-purple-300',
+                    questions: [
+                        { q: "If atoms are too small to be seen, how do scientists know they exist?", a: "Through evidence from experiments (like gold foil) and modern imaging (STM)." },
+                        { q: "What distinguishes one element from another?", a: "The number of protons (Atomic Number)." },
+                        { q: "Why do noble gases (like helium) rarely react with other elements?", a: "They have full outer electron shells, making them stable." },
+                        { q: "Which part of the atom has a negative charge?", a: "The Electron." },
+                        { q: "Why do metals conduct electricity?", a: "They have delocalized 'free' electrons that can move through the structure." }
+                    ]
+                },
+                {
+                    id: 'compounds',
+                    title: 'Elements & Mixtures',
+                    icon: <Icons.FlaskConical className="w-6 h-6" />,
+                    color: 'bg-pink-100 text-pink-700 border-pink-300',
+                    questions: [
+                        { q: "How can you prove experimentally that salt water is a mixture and not a compound?", a: "You can separate them physically (evaporation) to get the original salt and water back." },
+                        { q: "Why is air considered a mixture even though it looks uniform?", a: "It contains different gases (N, O, Ar) that are not chemically bonded and vary in proportion." },
+                        { q: "Which method separates a solute from a solution?", a: "Evaporation or Distillation." },
+                        { q: "Sand + salt + water mixture can be separated by which two steps?", a: "Filtration (removes sand) then Evaporation (removes water to leave salt)." },
+                        { q: "Heating sugar turns it black (carbon). Does this prove it is a mixture or a compound?", a: "Compound. It broke down chemically into simpler substances." }
+                    ]
+                },
+                {
+                    id: 'numbers',
+                    title: 'Numbers',
+                    icon: <Icons.Calculator className="w-6 h-6" />,
+                    color: 'bg-yellow-100 text-yellow-700 border-yellow-300',
+                    questions: [
+                        { q: "What is the smallest prime number?", a: "2" },
+                        { q: "Round 14,582 to the nearest thousand.", a: "15,000" },
+                        { q: "What is the place value of the digit 7 in 3,702,111?", a: "Hundred Thousands" },
+                        { q: "Is the number 111 a prime number?", a: "No (3 x 37 = 111)" },
+                        { q: "Write Five Million and Six in digits.", a: "5,000,006" }
+                    ]
+                },
+                {
+                    id: 'operators',
+                    title: 'Four Operators',
+                    icon: <Icons.Calculator className="w-6 h-6" />,
+                    color: 'bg-orange-100 text-orange-700 border-orange-300',
+                    questions: [
+                        { q: "Calculate: 15 + 6 x 2", a: "27 (BODMAS: 6x2=12, 12+15=27)" },
+                        { q: "What is the product of 12 and 11?", a: "132" },
+                        { q: "If you divide 100 by 8, what is the remainder?", a: "4" },
+                        { q: "Calculate: (20 - 5) x 3", a: "45" },
+                        { q: "What is 1000 minus 345?", a: "655" }
+                    ]
+                },
+                {
+                    id: 'factors',
+                    title: 'Factors & Multiples',
+                    icon: <Icons.Calculator className="w-6 h-6" />,
+                    color: 'bg-red-100 text-red-700 border-red-300',
+                    questions: [
+                        { q: "What is the Greatest Common Factor (GCF) of 12 and 18?", a: "6" },
+                        { q: "List the first 3 multiples of 7.", a: "7, 14, 21" },
+                        { q: "What is the Lowest Common Multiple (LCM) of 4 and 6?", a: "12" },
+                        { q: "Is 51 a factor of 102?", a: "Yes (51 x 2 = 102)" },
+                        { q: "Name a number that is a multiple of 5 and a factor of 20.", a: "5, 10, or 20" }
+                    ]
+                },
+                {
+                    id: 'squares',
+                    title: 'Squares',
+                    icon: <Icons.Calculator className="w-6 h-6" />,
+                    color: 'bg-teal-100 text-teal-700 border-teal-300',
+                    questions: [
+                        { q: "What is 12 squared?", a: "144" },
+                        { q: "What is the square root of 81?", a: "9" },
+                        { q: "What is 5 squared plus 3 squared?", a: "34 (25 + 9)" },
+                        { q: "Which number is a perfect square: 20, 36, or 50?", a: "36" },
+                        { q: "Calculate 20 squared.", a: "400" }
+                    ]
+                },
+                {
+                    id: 'fractions',
+                    title: 'Fractions, Decimals %',
+                    icon: <Icons.Calculator className="w-6 h-6" />,
+                    color: 'bg-cyan-100 text-cyan-700 border-cyan-300',
+                    questions: [
+                        { q: "Convert 0.75 to a percentage.", a: "75%" },
+                        { q: "Simplify the fraction 12/16.", a: "3/4" },
+                        { q: "What is 10% of 250?", a: "25" },
+                        { q: "Convert 1/5 to a decimal.", a: "0.2" },
+                        { q: "Which is larger: 0.6 or 65%?", a: "65% (0.6 is 60%)" }
+                    ]
+                },
+                {
+                    id: 'ratio',
+                    title: 'Ratio & Rate',
+                    icon: <Icons.Calculator className="w-6 h-6" />,
+                    color: 'bg-emerald-100 text-emerald-700 border-emerald-300',
+                    questions: [
+                        { q: "Simplify the ratio 10:15.", a: "2:3" },
+                        { q: "If 3 apples cost $6, what is the cost of 1 apple?", a: "$2" },
+                        { q: "A car travels 120km in 2 hours. What is its speed?", a: "60 km/h" },
+                        { q: "Share 20 sweets in the ratio 1:4. How many does each group get?", a: "4 and 16" },
+                        { q: "If the ratio of boys to girls is 2:3 and there are 10 boys, how many girls are there?", a: "15" }
+                    ]
+                }
+            ];
+
+            const handleScore = (team, points) => {
+                setScores(prev => ({ ...prev, [team]: prev[team] + points }));
+                setCompletedQuestions(prev => new Set(prev).add(`${currentCategory.id}-${currentQuestionIndex}`));
+                goBack();
+            };
+
+            const resetGame = () => {
+                if (window.confirm("Are you sure you want to reset the scores and progress?")) {
+                    setScores({ A: 0, B: 0 });
+                    setCompletedQuestions(new Set());
+                    setGameWon(null);
+                    goBack();
+                }
+            };
+
+            const selectCategory = (category) => {
+                setCurrentCategory(category);
+                const firstUnanswered = category.questions.findIndex((_, idx) => !completedQuestions.has(`${category.id}-${idx}`));
+                setCurrentQuestionIndex(firstUnanswered === -1 ? 0 : firstUnanswered);
+                setShowAnswer(false);
+            };
+
+            const nextQuestion = () => {
+                const nextIdx = (currentQuestionIndex + 1) % currentCategory.questions.length;
+                setCurrentQuestionIndex(nextIdx);
+                setShowAnswer(false);
+            };
+
+            const prevQuestion = () => {
+                const prevIdx = (currentQuestionIndex - 1 + currentCategory.questions.length) % currentCategory.questions.length;
+                setCurrentQuestionIndex(prevIdx);
+                setShowAnswer(false);
+            };
+
+            const goBack = () => {
+                setCurrentCategory(null);
+                setShowAnswer(false);
+            };
+
+            const isCategoryComplete = (cat) => {
+                return cat.questions.every((_, idx) => completedQuestions.has(`${cat.id}-${idx}`));
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-50 font-sans text-slate-800 p-4 md:p-8">
+                    {/* Header / Scoreboard */}
+                    <div className="max-w-6xl mx-auto mb-8">
+                        <div className="bg-white rounded-2xl shadow-xl p-6 flex flex-col md:flex-row justify-between items-center border-b-4 border-slate-200">
+                            
+                            {/* Team A */}
+                            <div className="flex flex-col items-center mb-4 md:mb-0 w-1/3">
+                                <h2 className="text-3xl font-black text-blue-600 tracking-wider">TEAM A</h2>
+                                <div className="text-6xl font-bold text-slate-800 my-2">{scores.A}</div>
+                                <div className="flex gap-1">
+                                    {[...Array(Math.min(5, scores.A))].map((_, i) => (
+                                        <Icons.Star key={i} className="w-5 h-5 text-yellow-400 fill-current" />
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* VS / Logo */}
+                            <div className="flex flex-col items-center justify-center w-1/3">
+                                <div className="bg-gradient-to-br from-yellow-400 to-orange-500 text-white p-4 rounded-full shadow-lg transform -rotate-6 mb-2">
+                                    <Icons.Trophy className="w-10 h-10" />
+                                </div>
+                                <h1 className="text-xl font-bold text-slate-400 uppercase tracking-widest">Class Battle</h1>
+                                <button onClick={resetGame} className="mt-2 text-xs text-slate-400 hover:text-red-500 flex items-center gap-1">
+                                    <Icons.RefreshCw className="w-3 h-3" /> Reset
+                                </button>
+                            </div>
+
+                            {/* Team B */}
+                            <div className="flex flex-col items-center mt-4 md:mt-0 w-1/3">
+                                <h2 className="text-3xl font-black text-red-600 tracking-wider">TEAM B</h2>
+                                <div className="text-6xl font-bold text-slate-800 my-2">{scores.B}</div>
+                                <div className="flex gap-1">
+                                    {[...Array(Math.min(5, scores.B))].map((_, i) => (
+                                        <Icons.Star key={i} className="w-5 h-5 text-yellow-400 fill-current" />
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Main Content Area */}
+                    <div className="max-w-6xl mx-auto">
+                        {!currentCategory ? (
+                            // CATEGORY DASHBOARD
+                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                                {categories.map((cat) => (
+                                    <button
+                                        key={cat.id}
+                                        onClick={() => selectCategory(cat)}
+                                        className={`
+                                            relative overflow-hidden group p-6 rounded-xl border-2 transition-all duration-200
+                                            flex flex-col items-center text-center shadow-sm hover:shadow-md hover:-translate-y-1
+                                            ${cat.color} ${isCategoryComplete(cat) ? 'opacity-50 saturate-0' : 'opacity-100'}
+                                        `}
+                                    >
+                                        {isCategoryComplete(cat) && (
+                                            <div className="absolute inset-0 bg-slate-200/50 flex items-center justify-center z-10">
+                                                <Icons.CheckCircle className="w-12 h-12 text-green-600" />
+                                            </div>
+                                        )}
+                                        <div className="bg-white/90 p-3 rounded-full mb-3 shadow-sm group-hover:scale-110 transition-transform">
+                                            {cat.icon}
+                                        </div>
+                                        <h3 className="font-bold text-lg leading-tight">{cat.title}</h3>
+                                        <div className="mt-2 text-xs font-semibold uppercase opacity-70">
+                                            {cat.questions.filter((_, i) => completedQuestions.has(`${cat.id}-${i}`)).length} / {cat.questions.length} Solved
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        ) : (
+                            // QUESTION CARD
+                            <div className="max-w-3xl mx-auto">
+                                <button 
+                                    onClick={goBack} 
+                                    className="mb-4 flex items-center text-slate-500 hover:text-slate-800 font-medium transition-colors"
+                                >
+                                    <Icons.ChevronLeft className="w-5 h-5 mr-1" /> Back to Topics
+                                </button>
+
+                                <div className="bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+                                    {/* Card Header */}
+                                    <div className={`p-6 ${currentCategory.color.split(' ')[0]} flex justify-between items-center`}>
+                                        <h2 className="text-xl md:text-2xl font-bold flex items-center gap-2">
+                                            {currentCategory.icon}
+                                            {currentCategory.title}
+                                        </h2>
+                                        <div className="text-sm font-bold opacity-75">
+                                            Q {currentQuestionIndex + 1} of {currentCategory.questions.length}
+                                        </div>
+                                    </div>
+
+                                    {/* Card Body */}
+                                    <div className="p-8 md:p-12 text-center">
+                                        
+                                        {/* Status Badge */}
+                                        {completedQuestions.has(`${currentCategory.id}-${currentQuestionIndex}`) && (
+                                            <span className="inline-block bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-bold mb-6">
+                                                Already Answered
+                                            </span>
+                                        )}
+
+                                        {/* Question */}
+                                        <h3 className="text-2xl md:text-3xl font-medium text-slate-800 mb-8 leading-relaxed">
+                                            {currentCategory.questions[currentQuestionIndex].q}
+                                        </h3>
+
+                                        {/* Answer Section */}
+                                        {showAnswer ? (
+                                            <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 bg-green-50 border-l-4 border-green-500 p-6 text-left rounded-r-lg">
+                                                <h4 className="text-green-800 font-bold mb-1 uppercase text-xs tracking-wider">Correct Answer:</h4>
+                                                <p className="text-xl md:text-2xl text-slate-800 font-bold">
+                                                    {currentCategory.questions[currentQuestionIndex].a}
+                                                </p>
+                                            </div>
+                                        ) : (
+                                            <button
+                                                onClick={() => setShowAnswer(true)}
+                                                className="bg-slate-800 text-white px-8 py-3 rounded-full font-bold shadow-lg hover:bg-slate-700 hover:shadow-xl transition-all active:scale-95 flex items-center mx-auto gap-2"
+                                            >
+                                                <Icons.HelpCircle className="w-5 h-5" /> Reveal Answer
+                                            </button>
+                                        )}
+                                    </div>
+
+                                    {/* Footer Controls */}
+                                    <div className="bg-slate-50 p-6 border-t border-slate-100 flex flex-col md:flex-row gap-4 justify-between items-center">
+                                        
+                                        {/* Navigation */}
+                                        <div className="flex gap-2">
+                                            <button onClick={prevQuestion} className="p-2 hover:bg-slate-200 rounded-full text-slate-500">
+                                                <Icons.ChevronLeft className="w-6 h-6" />
+                                            </button>
+                                            <button onClick={nextQuestion} className="p-2 hover:bg-slate-200 rounded-full text-slate-500">
+                                                <Icons.ChevronLeft className="w-6 h-6 rotate-180" />
+                                            </button>
+                                        </div>
+
+                                        {/* Award Points */}
+                                        <div className="flex gap-3 w-full md:w-auto">
+                                            <button 
+                                                onClick={() => handleScore('A', 1)}
+                                                className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-blue-100 text-blue-700 border border-blue-200 hover:bg-blue-600 hover:text-white px-6 py-3 rounded-xl font-bold transition-all shadow-sm active:scale-95"
+                                            >
+                                                <Icons.Award className="w-5 h-5" /> Point Team A
+                                            </button>
+                                            <button 
+                                                onClick={() => handleScore('B', 1)}
+                                                className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-red-100 text-red-700 border border-red-200 hover:bg-red-600 hover:text-white px-6 py-3 rounded-xl font-bold transition-all shadow-sm active:scale-95"
+                                            >
+                                                <Icons.Award className="w-5 h-5" /> Point Team B
+                                            </button>
+                                        </div>
+
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<ClassCompetition />);
+    </script>
+</body>
+</html>
